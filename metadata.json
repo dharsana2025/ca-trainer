@@ -1,0 +1,6 @@
+{
+  "name": "Career Trainer",
+  "description": "An interactive ChatGPT/Claude style career coach and portfolio project building advisor powered by Gemini 3.5 with web grounding.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

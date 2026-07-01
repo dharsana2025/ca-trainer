@@ -1,0 +1,112 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable, hardened global helpers
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Entity validation functions
+    function isValidUser(data) {
+      return data.keys().hasAll(['email', 'createdAt']) 
+        && data.keys().size() == 2
+        && data.email is string 
+        && data.email.size() <= 256
+        && data.createdAt == request.time;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['userId', 'name', 'createdAt']) 
+        && data.keys().size() == 3
+        && data.userId == request.auth.uid
+        && data.name is string 
+        && data.name.size() > 0 
+        && data.name.size() <= 100
+        && data.createdAt == request.time;
+    }
+
+    function isValidChat(data) {
+      return data.keys().hasAll(['userId', 'title', 'createdAt', 'updatedAt'])
+        && (
+          data.keys().size() == 4 ||
+          (data.keys().size() == 5 && data.keys().hasAll(['projectId'])) ||
+          (data.keys().size() == 5 && data.keys().hasAll(['topics'])) ||
+          (data.keys().size() == 6 && data.keys().hasAll(['projectId', 'topics']))
+        )
+        && data.userId == request.auth.uid
+        && data.title is string 
+        && data.title.size() > 0 
+        && data.title.size() <= 200
+        && (!data.keys().hasAll(['projectId']) || (data.projectId is string && data.projectId.size() <= 128))
+        && (!data.keys().hasAll(['topics']) || (
+          data.topics is list 
+          && data.topics.size() <= 10
+          && (data.topics.size() == 0 || data.topics[0] is string)
+        ));
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['role', 'content', 'createdAt'])
+        && (data.keys().size() == 3 || (data.keys().size() == 4 && data.keys().hasAll(['groundingMetadata'])))
+        && data.role in ['user', 'model']
+        && data.content is string 
+        && data.content.size() <= 100000
+        && data.createdAt == request.time;
+    }
+
+    // Rules for USERS collection
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && isValidUser(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if false;
+    }
+
+    // Rules for PROJECTS collection
+    match /projects/{projectId} {
+      allow get: if isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(projectId) && isValidProject(incoming());
+      allow update: if isSignedIn() && isValidId(projectId) && existing().userId == request.auth.uid && isValidProject(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // Rules for CHATS collection
+    match /chats/{chatId} {
+      allow get: if isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(chatId) && isValidChat(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(chatId) && existing().userId == request.auth.uid && isValidChat(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+
+      // Rules for MESSAGES subcollection
+      match /messages/{messageId} {
+        allow get, list: if isSignedIn() && get(/databases/$(database)/documents/chats/$(chatId)).data.userId == request.auth.uid;
+        allow create: if isSignedIn() && isValidId(messageId) && get(/databases/$(database)/documents/chats/$(chatId)).data.userId == request.auth.uid && isValidMessage(incoming());
+        allow update, delete: if false;
+      }
+    }
+  }
+}

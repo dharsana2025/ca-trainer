@@ -1,0 +1,120 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile with basic signup details",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "User email address"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp"
+        }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "User created groupings of chats",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner user ID"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the project"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp"
+        }
+      },
+      "required": ["userId", "name", "createdAt"]
+    },
+    "Chat": {
+      "title": "Chat",
+      "description": "A single chat session",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner user ID"
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Optional associated project ID"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the chat"
+        },
+        "topics": {
+          "type": "array",
+          "description": "Auto-suggested topic tags"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last updated timestamp"
+        }
+      },
+      "required": ["userId", "title", "createdAt", "updatedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A message inside a chat",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["user", "model"],
+          "description": "Role of the speaker"
+        },
+        "content": {
+          "type": "string",
+          "description": "Text content of the message"
+        },
+        "groundingMetadata": {
+          "type": "object",
+          "description": "Optional search grounding metadata"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp"
+        }
+      },
+      "required": ["role", "content", "createdAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "User collection mapped by auth UID"
+    },
+    "projects/{projectId}": {
+      "schema": "Project",
+      "description": "User projects"
+    },
+    "chats/{chatId}": {
+      "schema": "Chat",
+      "description": "Chats collection"
+    },
+    "chats/{chatId}/messages/{messageId}": {
+      "schema": "Message",
+      "description": "Subcollection of messages inside a chat"
+    }
+  }
+}
